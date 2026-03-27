@@ -1,21 +1,19 @@
 # model-usage-local
 
-Local-first replacement for the bundled OpenClaw `model-usage` skill dependency on CodexBar.
+Local-first OpenClaw model usage inspection without CodexBar.
 
-This tool reads OpenClaw session JSONL files directly and summarizes model usage without any external dependency on CodexBar.
+A small Python/uv CLI that reads local OpenClaw session JSONL files and summarizes model usage by provider, model, agent, and day.
 
 ## Why this exists
 
-On this Intel x64 Mac, the `codexbar` Homebrew cask is not usable, so the bundled skill cannot run as intended.
+The bundled OpenClaw `model-usage` skill expects `codexbar`, but that dependency is not usable on this machine because the available Homebrew cask is Apple-Silicon-only and this laptop is Intel x64.
 
-This project keeps the useful behavior:
+This project is a practical local replacement for the **intent** of that skill:
 - current / most recent model
 - usage summary by model
 - token totals by model
 - cost totals by model when available
-- per-agent breakdown
-- daily summary
-- JSON output for scripting
+- scriptable JSON output
 
 ## Data source
 
@@ -25,32 +23,78 @@ Primary source:
 ~/.openclaw/agents/*/sessions/*.jsonl
 ```
 
-See `DISCOVERY.md` for field-level notes and reliability assessment.
+These session logs contain reliable local fields for:
+- provider
+- model
+- input/output/cache token counts
+- total tokens
+- per-response cost totals when recorded
+- timestamps
 
-## CLI
+See `DISCOVERY.md` for a fuller field inventory and reliability notes.
+
+## Installation / usage
+
+Run directly with uv:
 
 ```bash
-uv run model-usage-local current
-uv run model-usage-local summary
-uv run model-usage-local agents
-uv run model-usage-local daily --limit 20
-uv run model-usage-local recent --limit 20
-uv run model-usage-local summary --json --pretty
-uv run model-usage-local summary --agent tars-code --since-days 7
+uv run --project . model-usage-local current
+uv run --project . model-usage-local summary
+uv run --project . model-usage-local agents
+uv run --project . model-usage-local daily --limit 20
+uv run --project . model-usage-local summary --json --pretty
+```
+
+Or from anywhere:
+
+```bash
+uv run --project /Users/ranasalalali/.openclaw/workspace/model-usage-local model-usage-local summary
 ```
 
 ## Commands
 
-- `summary` — grouped by provider/model
-- `current` — most recent usage row
-- `recent` — latest N rows, newest first
-- `rows` — raw recent rows
-- `agents` — grouped by agent
-- `daily` — grouped by day and model
+### `current`
+Show the most recent usage row.
 
-## Notes
+### `summary`
+Group usage by provider/model.
+
+### `agents`
+Group usage by agent.
+
+### `daily`
+Group usage by day and model.
+
+### `recent`
+Show recent rows, newest first.
+
+### `rows`
+Emit raw recent rows.
+
+## Examples
+
+```bash
+uv run --project . model-usage-local current
+uv run --project . model-usage-local summary --since-days 7
+uv run --project . model-usage-local agents --json --pretty
+uv run --project . model-usage-local daily --limit 10
+uv run --project . model-usage-local summary --agent tars-code --provider openai-codex
+```
+
+## Example output
+
+```text
+Rows: 613
+Models:
+- openai-codex / gpt-5.4: $31.0239, 36,988,527 tokens, 394 calls
+- ollama / kimi-k2.5:cloud: $0.0000, 5,973,013 tokens, 212 calls
+- openclaw / delivery-mirror: $0.0000, 0 tokens, 1 calls
+```
+
+## Design goals
 
 - local-first
-- no CodexBar dependency
 - small and pragmatic
-- intended to be easy to turn into a standalone repo later
+- no CodexBar dependency
+- scriptable
+- clean enough to become a standalone repo if it proves useful
