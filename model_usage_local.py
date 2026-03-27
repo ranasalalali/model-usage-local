@@ -9,7 +9,6 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
-
 DEFAULT_ROOT = Path.home() / ".openclaw" / "agents"
 
 
@@ -32,18 +31,18 @@ class UsageRow:
     cost_total_usd: float
 
 
-def parse_args() -> argparse.Namespace:
+def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Summarize local OpenClaw model usage from session JSONL files.")
+    p.add_argument("command", choices=["summary", "current", "recent", "rows"], nargs="?", default="summary")
     p.add_argument("--root", default=str(DEFAULT_ROOT), help="OpenClaw agents root (default: ~/.openclaw/agents)")
     p.add_argument("--agent", action="append", help="Limit to one or more agents (e.g. tars-code)")
     p.add_argument("--provider", action="append", help="Limit to one or more providers")
     p.add_argument("--model", action="append", help="Limit to one or more models")
     p.add_argument("--since-days", type=int, default=30, help="Look back N days (default: 30, 0 = all)")
-    p.add_argument("--mode", choices=["summary", "current", "recent", "rows"], default="summary")
     p.add_argument("--limit", type=int, default=10, help="Limit rows for recent/rows output")
-    p.add_argument("--format", choices=["text", "json"], default="text")
-    p.add_argument("--pretty", action="store_true")
-    return p.parse_args()
+    p.add_argument("--json", action="store_true", help="Emit JSON output")
+    p.add_argument("--pretty", action="store_true", help="Pretty-print JSON output")
+    return p
 
 
 def iter_session_files(root: Path, agents: set[str] | None) -> Iterable[tuple[str, Path]]:
@@ -172,10 +171,7 @@ def summarise(rows: list[UsageRow]) -> dict[str, Any]:
             "agents": sorted(item["agents"]),
             "last_timestamp": item["last_timestamp"],
         })
-    return {
-        "rows": len(rows),
-        "models": models,
-    }
+    return {"rows": len(rows), "models": models}
 
 
 def fmt_money(value: float) -> str:
@@ -216,32 +212,34 @@ def render_text_recent(rows: list[UsageRow], limit: int) -> str:
 
 
 def main() -> int:
-    args = parse_args()
-    root = Path(args.root).expanduser()
+    args = build_parser().parse_args()
     rows = load_rows(
-        root=root,
+        root=Path(args.root).expanduser(),
         agents=set(args.agent) if args.agent else None,
         providers=set(args.provider) if args.provider else None,
         models=set(args.model) if args.model else None,
         since_days=args.since_days,
     )
 
-    if args.mode == "summary":
-        data = summarise(rows)
-    elif args.mode == "current":
-        data = asdict(rows[-1]) if rows else None
-    elif args.mode in {"recent", "rows"}:
-        data = [asdict(r) for r in (rows[-args.limit:] if args.mode == "rows" else rows[-args.limit:][::-1])]
+    command = args.command
+    if command == "summary":
+        payload: Any = summarise(rows)
+    elif command == "current":
+        payload = asdict(rows[-1]) if rows else None
+    elif command == "recent":
+        payload = [asdict(r) for r in rows[-args.limit:][::-1]]
+    elif command == "rows":
+        payload = [asdict(r) for r in rows[-args.limit:]]
     else:
-        raise AssertionError("unexpected mode")
+        raise AssertionError("unexpected command")
 
-    if args.format == "json":
-        print(json.dumps(data, indent=2 if args.pretty else None))
+    if args.json:
+        print(json.dumps(payload, indent=2 if args.pretty else None))
         return 0
 
-    if args.mode == "summary":
-        print(render_text_summary(data))
-    elif args.mode == "current":
+    if command == "summary":
+        print(render_text_summary(payload))
+    elif command == "current":
         print(render_text_current(rows))
     else:
         print(render_text_recent(rows, args.limit))

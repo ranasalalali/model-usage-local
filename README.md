@@ -1,36 +1,50 @@
 # model-usage-local
 
-Small local utility for inspecting OpenClaw model usage directly from session JSONL files.
+Local-first replacement for the bundled OpenClaw `model-usage` skill dependency on CodexBar.
 
-## What it does
+This tool reads OpenClaw session JSONL files directly and summarizes model usage without any external dependency on CodexBar.
 
-- summarize usage by provider/model
-- show the current most recent model usage row
-- show recent usage rows
-- output either text or JSON for scripting
+## Why this exists
 
-## Usage
+On this Intel x64 Mac, the `codexbar` Homebrew cask is not usable, so the bundled skill cannot run as intended.
 
-```bash
-python3 model_usage_local.py --mode summary
-python3 model_usage_local.py --mode current
-python3 model_usage_local.py --mode recent --limit 20
-python3 model_usage_local.py --mode summary --format json --pretty
-python3 model_usage_local.py --agent tars-code --since-days 7
-```
+This project keeps the useful behavior:
+- current / most recent model
+- usage summary by model
+- token totals by model
+- cost totals by model when available
+- JSON output for scripting
 
 ## Data source
 
-Defaults to:
+Primary source:
 
 ```bash
 ~/.openclaw/agents/*/sessions/*.jsonl
 ```
 
-It reads assistant messages that contain provider/model/usage metadata.
+See `DISCOVERY.md` for field-level notes and reliability assessment.
+
+## CLI
+
+```bash
+uv run model-usage-local summary
+uv run model-usage-local current
+uv run model-usage-local recent --limit 20
+uv run model-usage-local summary --json --pretty
+uv run model-usage-local summary --agent tars-code --since-days 7
+```
+
+## Output modes
+
+- `summary` — grouped by provider/model
+- `current` — most recent usage row
+- `recent` — latest N rows, newest first
+- `rows` — raw recent rows
 
 ## Notes
 
-- works without CodexBar
-- uses OpenClaw-local data only
-- cost numbers are whatever the session logs recorded
+- local-first
+- no CodexBar dependency
+- small and pragmatic
+- intended to be easy to turn into a standalone repo later
