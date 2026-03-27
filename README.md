@@ -13,6 +13,8 @@ This project keeps the useful behavior:
 - usage summary by model
 - token totals by model
 - cost totals by model when available
+- per-agent breakdown
+- daily summary
 - JSON output for scripting
 
 ## Data source
@@ -28,19 +30,23 @@ See `DISCOVERY.md` for field-level notes and reliability assessment.
 ## CLI
 
 ```bash
-uv run model-usage-local summary
 uv run model-usage-local current
+uv run model-usage-local summary
+uv run model-usage-local agents
+uv run model-usage-local daily --limit 20
 uv run model-usage-local recent --limit 20
 uv run model-usage-local summary --json --pretty
 uv run model-usage-local summary --agent tars-code --since-days 7
 ```
 
-## Output modes
+## Commands
 
 - `summary` — grouped by provider/model
 - `current` — most recent usage row
 - `recent` — latest N rows, newest first
 - `rows` — raw recent rows
+- `agents` — grouped by agent
+- `daily` — grouped by day and model
 
 ## Notes
 

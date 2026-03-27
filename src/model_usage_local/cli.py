@@ -33,13 +33,13 @@ class UsageRow:
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Summarize local OpenClaw model usage from session JSONL files.")
-    p.add_argument("command", choices=["summary", "current", "recent", "rows"], nargs="?", default="summary")
+    p.add_argument("command", choices=["summary", "current", "recent", "rows", "agents", "daily"], nargs="?", default="summary")
     p.add_argument("--root", default=str(DEFAULT_ROOT), help="OpenClaw agents root (default: ~/.openclaw/agents)")
     p.add_argument("--agent", action="append", help="Limit to one or more agents (e.g. tars-code)")
     p.add_argument("--provider", action="append", help="Limit to one or more providers")
     p.add_argument("--model", action="append", help="Limit to one or more models")
     p.add_argument("--since-days", type=int, default=30, help="Look back N days (default: 30, 0 = all)")
-    p.add_argument("--limit", type=int, default=10, help="Limit rows for recent/rows output")
+    p.add_argument("--limit", type=int, default=10, help="Limit rows for recent/rows/daily output")
     p.add_argument("--json", action="store_true", help="Emit JSON output")
     p.add_argument("--pretty", action="store_true", help="Pretty-print JSON output")
     return p
@@ -132,7 +132,7 @@ def load_rows(root: Path, agents: set[str] | None, providers: set[str] | None, m
     return rows
 
 
-def summarise(rows: list[UsageRow]) -> dict[str, Any]:
+def summarise_by_model(rows: list[UsageRow]) -> dict[str, Any]:
     by_model: dict[tuple[str, str], dict[str, Any]] = defaultdict(lambda: {
         "calls": 0,
         "input_tokens": 0,
@@ -174,6 +174,60 @@ def summarise(rows: list[UsageRow]) -> dict[str, Any]:
     return {"rows": len(rows), "models": models}
 
 
+def summarise_by_agent(rows: list[UsageRow]) -> dict[str, Any]:
+    by_agent: dict[str, dict[str, Any]] = defaultdict(lambda: {
+        "calls": 0,
+        "total_tokens": 0,
+        "cost_total_usd": 0.0,
+        "models": set(),
+        "last_timestamp": None,
+    })
+    for row in rows:
+        item = by_agent[row.agent]
+        item["calls"] += 1
+        item["total_tokens"] += row.total_tokens
+        item["cost_total_usd"] += row.cost_total_usd
+        item["models"].add(f"{row.provider}/{row.model}")
+        item["last_timestamp"] = row.timestamp
+    agents = []
+    for agent, item in sorted(by_agent.items(), key=lambda kv: kv[1]["cost_total_usd"], reverse=True):
+        agents.append({
+            "agent": agent,
+            "calls": item["calls"],
+            "total_tokens": item["total_tokens"],
+            "cost_total_usd": round(item["cost_total_usd"], 6),
+            "models": sorted(item["models"]),
+            "last_timestamp": item["last_timestamp"],
+        })
+    return {"rows": len(rows), "agents": agents}
+
+
+def summarise_daily(rows: list[UsageRow]) -> dict[str, Any]:
+    by_day: dict[tuple[str, str, str], dict[str, Any]] = defaultdict(lambda: {
+        "calls": 0,
+        "total_tokens": 0,
+        "cost_total_usd": 0.0,
+    })
+    for row in rows:
+        day = row.timestamp[:10]
+        key = (day, row.provider, row.model)
+        item = by_day[key]
+        item["calls"] += 1
+        item["total_tokens"] += row.total_tokens
+        item["cost_total_usd"] += row.cost_total_usd
+    days = []
+    for (day, provider, model), item in sorted(by_day.items(), key=lambda kv: (kv[0][0], kv[1]["cost_total_usd"]), reverse=True):
+        days.append({
+            "date": day,
+            "provider": provider,
+            "model": model,
+            "calls": item["calls"],
+            "total_tokens": item["total_tokens"],
+            "cost_total_usd": round(item["cost_total_usd"], 6),
+        })
+    return {"rows": len(rows), "daily": days}
+
+
 def fmt_money(value: float) -> str:
     return f"${value:,.4f}"
 
@@ -183,6 +237,26 @@ def render_text_summary(data: dict[str, Any]) -> str:
     for item in data["models"]:
         lines.append(
             f"- {item['provider']} / {item['model']}: {fmt_money(item['cost_total_usd'])}, "
+            f"{item['total_tokens']:,} tokens, {item['calls']} calls"
+        )
+    return "\n".join(lines)
+
+
+def render_text_agents(data: dict[str, Any]) -> str:
+    lines = [f"Rows: {data['rows']}", "Agents:"]
+    for item in data["agents"]:
+        lines.append(
+            f"- {item['agent']}: {fmt_money(item['cost_total_usd'])}, "
+            f"{item['total_tokens']:,} tokens, {item['calls']} calls"
+        )
+    return "\n".join(lines)
+
+
+def render_text_daily(data: dict[str, Any], limit: int) -> str:
+    lines = [f"Rows: {data['rows']}", "Daily:"]
+    for item in data['daily'][:limit]:
+        lines.append(
+            f"- {item['date']} | {item['provider']}/{item['model']}: {fmt_money(item['cost_total_usd'])}, "
             f"{item['total_tokens']:,} tokens, {item['calls']} calls"
         )
     return "\n".join(lines)
@@ -223,7 +297,11 @@ def main() -> int:
 
     command = args.command
     if command == "summary":
-        payload: Any = summarise(rows)
+        payload: Any = summarise_by_model(rows)
+    elif command == "agents":
+        payload = summarise_by_agent(rows)
+    elif command == "daily":
+        payload = summarise_daily(rows)
     elif command == "current":
         payload = asdict(rows[-1]) if rows else None
     elif command == "recent":
@@ -239,6 +317,10 @@ def main() -> int:
 
     if command == "summary":
         print(render_text_summary(payload))
+    elif command == "agents":
+        print(render_text_agents(payload))
+    elif command == "daily":
+        print(render_text_daily(payload, args.limit))
     elif command == "current":
         print(render_text_current(rows))
     else:
