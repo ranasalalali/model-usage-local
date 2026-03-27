@@ -1,2 +1,3 @@
-def main() -> None:
-    print("Hello from model-usage-local!")
+__all__ = ["main"]
+
+from .cli import main
