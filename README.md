@@ -1,5 +1,7 @@
 # model-usage-local
 
+[![CI](https://github.com/ranasalalali/model-usage-local/actions/workflows/ci.yml/badge.svg)](https://github.com/ranasalalali/model-usage-local/actions/workflows/ci.yml)
+
 Local-first OpenClaw model usage inspection without CodexBar.
 
 A small Python/uv CLI that reads OpenClaw session JSONL files and summarizes model usage by provider, model, agent, and day.
