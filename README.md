@@ -2,13 +2,13 @@
 
 Local-first OpenClaw model usage inspection without CodexBar.
 
-A small Python/uv CLI that reads local OpenClaw session JSONL files and summarizes model usage by provider, model, agent, and day.
+A small Python/uv CLI that reads OpenClaw session JSONL files and summarizes model usage by provider, model, agent, and day.
 
 ## Why this exists
 
-The bundled OpenClaw `model-usage` skill expects `codexbar`, but that dependency is not usable on this machine because the available Homebrew cask is Apple-Silicon-only and this laptop is Intel x64.
+The bundled OpenClaw `model-usage` skill depends on `codexbar`. This project is a practical replacement for the useful behavior of that workflow when direct local session-log inspection is preferred or when CodexBar is unavailable.
 
-This project is a practical local replacement for the **intent** of that skill:
+It focuses on:
 - current / most recent model
 - usage summary by model
 - token totals by model
@@ -45,11 +45,7 @@ uv run --project . model-usage-local daily --limit 20
 uv run --project . model-usage-local summary --json --pretty
 ```
 
-Or from anywhere:
-
-```bash
-uv run --project /Users/ranasalalali/.openclaw/workspace/model-usage-local model-usage-local summary
-```
+Or install locally in an environment of your choice.
 
 ## Commands
 
@@ -97,4 +93,4 @@ Models:
 - small and pragmatic
 - no CodexBar dependency
 - scriptable
-- clean enough to become a standalone repo if it proves useful
+- clean enough to extend or publish as a standalone utility
